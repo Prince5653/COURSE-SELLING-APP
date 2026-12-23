@@ -77,6 +77,14 @@ test('student login, content gates, enrollment and progress', async () => {
     .send(course)
     .expect(401)
   await student
+    .post(api + 'course/purchase')
+    .send({ courseId: { wrong: true } })
+    .expect(400)
+  await student
+    .post(api + 'course/purchase')
+    .send({ courseIds: [courseId, courseId] })
+    .expect(400)
+  await student
     .put(api + 'user/progress')
     .send({ courseId, completed: [0] })
     .expect(403)

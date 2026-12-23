@@ -24,7 +24,9 @@ courseRouter.post('/purchase', authorize('user'), async (req, res) => {
   if (!Array.isArray(ids) || ids.length < 1 || ids.length > 15 || new Set(ids).size !== ids.length) {
     return res.status(400).json({ message: 'Choose between 1 and 15 different courses.' })
   }
-  const courses = await catalog()
+  if (ids.some((id) => typeof id !== 'string' || !/^[a-f0-9]{24}$/.test(id)))
+    return res.status(400).json({ message: 'Invalid course.' })
+  const courses = await catalog({ ids })
   const items = ids.map((id) => courses.find((c) => String(c._id) === id))
   if (items.some((c) => !c)) return res.status(404).json({ message: 'Course not found.' })
   if (items.some((c) => !c.lessons?.length))

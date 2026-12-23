@@ -13,18 +13,22 @@ userRouter.post('/logout', (req, res) => res.clearCookie('forma', cookie).json({
 userRouter.use(authorize('user'))
 userRouter.get('/purchases', async (req, res) => {
   const owned = await purchaseModel.find({ userId: req.person.id }).sort('-createdAt').lean()
-  const courses = await catalog(true)
+  const ids = owned.map((p) => String(p.courseId))
+  const courses = await catalog({ ids, includeArchived: true })
+  const byId = new Map(courses.map((c) => [String(c._id), c]))
   const purchases = owned
     .map((p) => ({
-      courseId: courses.find((c) => String(c._id) === String(p.courseId)),
+      courseId: byId.get(String(p.courseId)),
       completed: p.completed || [],
     }))
-    .filter((p) => p.courseId)
+    .filter((p) => p.courseId?.lessons.length)
   res.json({ purchases })
 })
 userRouter.put('/progress', async (req, res) => {
   const { courseId, completed } = req.body || {}
-  const course = (await catalog(true)).find((c) => String(c._id) === courseId)
+  if (typeof courseId !== 'string' || !/^[a-f0-9]{24}$/.test(courseId))
+    return res.status(400).json({ message: 'Invalid course.' })
+  const [course] = await catalog({ ids: [courseId], includeArchived: true })
   if (
     !course ||
     !Array.isArray(completed) ||

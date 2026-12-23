@@ -36,7 +36,12 @@ function authorize(role) {
   return async (req, res, next) => {
     const person = await identity(req)
     if (!person || person.role !== role)
-      return res.status(401).json({ message: 'Please sign in with a ' + role + ' account.' })
+      return res
+        .status(401)
+        .json({
+          message:
+            role === 'admin' ? 'Please sign in as an instructor.' : 'Please sign in as a student.',
+        })
     req.person = person
     next()
   }

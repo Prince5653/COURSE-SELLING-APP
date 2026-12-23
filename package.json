@@ -12,7 +12,8 @@
     "dev": "node --watch index.js",
     "dev:web": "npm --prefix web run dev",
     "build": "npm --prefix web run build",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "setup": "node scripts/setup.js"
   },
   "license": "ISC",
   "dependencies": {
