@@ -1,81 +1,63 @@
-const {Router} = require ("express");
-const adminRouter = Router();
+const {Router} = require("express");
 const {adminModel, courseModel} = require("../db");
 const jwt = require("jsonwebtoken");
-const {JWT_ADMIN_PASSWORD} = require("../config"); // Assuming you have a config file for JWT secret
+const {JWT_ADMIN_PASSWORD} = require("../middleware/config");
+const {adminMiddleware} = require("../middleware/admin");
+const {hashPassword, verifyPassword} = require("../utils/password");
 
-adminRouter.post("/signup", async function(req,res){
-    const {email,password,firstName,lastName}= req.body;
+const adminRouter = Router();
 
-    try{
-   await adminModel.create({
-        email: email,
-        password: password,
-        firstName: firstName,
-        lastName: lastName
-    })
-} catch (error) {
-        console.error("Error creating user:", error);
-        return res.status(500).json({
-            message: "Internal server error"
-        });
+adminRouter.post("/signup", async (req, res) => {
+    const {email, password, firstName, lastName} = req.body;
+    if (!email || !password || !firstName || !lastName) {
+        return res.status(400).json({message: "email, password, firstName and lastName are required"});
     }
-    res.json({
-        message: "Admin signed up successfully"
-    })
-})
- 
-    adminRouter.post("/signin", async function(req, res) {
-        // Here you would typically check the admin's credentials against a database
-       const {email,password} = req.body;
-   const admin = await adminModel.findOne({
-         email: email,
-         password: password
-   })
-   if(admin) {
-       const token = jwt.sign({
-        id: admin._id
-       }, JWT_ADMIN_PASSWORD);
-           // Do cookie logic 
-       res.json({
-        token: token})
-   } else {
-       return res.status(401).json({
-           message: "Invalid email or password"
-       });
+    try {
+        await adminModel.create({email: email.toLowerCase(), password: hashPassword(password), firstName, lastName});
+        res.status(201).json({message: "Admin signed up successfully"});
+    } catch (error) {
+        if (error.code === 11000) return res.status(409).json({message: "Email is already registered"});
+        res.status(500).json({message: "Internal server error"});
     }
-    });
-    
+});
 
-    adminRouter.post("/course", adminMiddleware,async function(req,res){
-        const adminId = req.userId;
+adminRouter.post("/signin", async (req, res) => {
+    const {email, password} = req.body;
+    const admin = await adminModel.findOne({email: email?.toLowerCase()});
+    if (!admin || !verifyPassword(password || "", admin.password)) {
+        return res.status(401).json({message: "Invalid email or password"});
+    }
+    res.json({token: jwt.sign({id: admin._id}, JWT_ADMIN_PASSWORD)});
+});
 
-        const {title,description,imageUrl,price} = req.body;
+adminRouter.post("/course", adminMiddleware, async (req, res) => {
+    const {title, description, imageUrl, price} = req.body;
+    if (!title || !description || !imageUrl || price === undefined) {
+        return res.status(400).json({message: "title, description, imageUrl and price are required"});
+    }
+    const course = await courseModel.create({title, description, imageUrl, price, creatorId: req.userId});
+    res.status(201).json({message: "Course created successfully", courseId: course._id});
+});
 
-        const course = await courseModel.create({
-            title:title,
-            description:description,
-            imageUrl:imageUrl,
-            price:price,
-            creatorId: adminId
-        });
-        res.json({
-            message: "Course created successfully",
-            courseId: course._id
-        })
-   })
+adminRouter.put("/course/:courseId", adminMiddleware, async (req, res) => {
+    const course = await courseModel.findOneAndUpdate(
+        {_id: req.params.courseId, creatorId: req.userId},
+        req.body,
+        {new: true, runValidators: true}
+    );
+    if (!course) return res.status(404).json({message: "Course not found"});
+    res.json({message: "Course updated successfully", course});
+});
 
-   adminRouter.put("/course", function(req,res){
-    res.json({
-        message:"Done"
-    })
-   })
-   adminRouter.get("/course/bulk",function(req,res){
-    res.json({
-        message: "Done"
-    })
-})
+adminRouter.delete("/course/:courseId", adminMiddleware, async (req, res) => {
+    const course = await courseModel.findOneAndDelete({_id: req.params.courseId, creatorId: req.userId});
+    if (!course) return res.status(404).json({message: "Course not found"});
+    res.json({message: "Course deleted successfully"});
+});
 
-module.exports={
-    adminRouter:adminRouter
-}
+adminRouter.get("/course/bulk", adminMiddleware, async (req, res) => {
+    const courses = await courseModel.find({creatorId: req.userId});
+    res.json({courses});
+});
+
+module.exports = {adminRouter};

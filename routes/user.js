@@ -1,59 +1,38 @@
-// const express = require("express");
-// const Router = express.Router();
 const {Router} = require("express");
-const {userModel} = require("../db"); // Assuming you have a user model defined in your db module
+const {userModel, purchaseModel} = require("../db");
 const jwt = require("jsonwebtoken");
-const {JWT_USER_PASSWORD} = require("../config"); // Assuming you have a config file for JWT secret
+const {JWT_USER_PASSWORD} = require("../middleware/config");
+const {userMiddleware} = require("../middleware/user");
+const {hashPassword, verifyPassword} = require("../utils/password");
+
 const userRouter = Router();
 
-userRouter.post("/signup",async function (req, res)  {
-    const {email,password,firstName,lastName}= req.body;
-
-    try{
-   await userModel.create({
-        email: email,
-        password: password,
-        firstName: firstName,
-        lastName: lastName
-    })
-} catch (error) {
-        console.error("Error creating user:", error);
-        return res.status(500).json({
-            message: "Internal server error"
-        });
+userRouter.post("/signup", async (req, res) => {
+    const {email, password, firstName, lastName} = req.body;
+    if (!email || !password || !firstName || !lastName) {
+        return res.status(400).json({message: "email, password, firstName and lastName are required"});
     }
-    res.json({
-        message: "User signed up successfully"
-    })
-})
-
-userRouter.post("/signin", async function (req, res) {
-    // Here you would typically check the user's credentials against a database
-   const {email,password} = req.body;
-   const user = await userModel.findOne({
-         email: email,
-         password: password
-   })
-   if(user) {
-       const token = jwt.sign({
-        id: user._id
-       }, JWT_USER_PASSWORD);
-           
-       res.json({
-        token: token})
-   } else {
-       return res.status(401).json({
-           message: "Invalid email or password"
-       });
+    try {
+        await userModel.create({email: email.toLowerCase(), password: hashPassword(password), firstName, lastName});
+        res.status(201).json({message: "User signed up successfully"});
+    } catch (error) {
+        if (error.code === 11000) return res.status(409).json({message: "Email is already registered"});
+        res.status(500).json({message: "Internal server error"});
     }
-})
+});
 
-userRouter.get("/purchases",function(req, res) {
-    res.json({
-        message: "List of user purchases"
-    })
-})
+userRouter.post("/signin", async (req, res) => {
+    const {email, password} = req.body;
+    const user = await userModel.findOne({email: email?.toLowerCase()});
+    if (!user || !verifyPassword(password || "", user.password)) {
+        return res.status(401).json({message: "Invalid email or password"});
+    }
+    res.json({token: jwt.sign({id: user._id}, JWT_USER_PASSWORD)});
+});
 
-module.exports = {
-    userRouter: userRouter
-}
+userRouter.get("/purchases", userMiddleware, async (req, res) => {
+    const purchases = await purchaseModel.find({userId: req.userId}).populate("courseId");
+    res.json({purchases});
+});
+
+module.exports = {userRouter};

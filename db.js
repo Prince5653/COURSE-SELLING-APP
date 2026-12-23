@@ -3,30 +3,32 @@ const Schema = mongoose.Schema;
 const ObjectId = Schema.Types.ObjectId;
 const userSchema = new  Schema({
     email:{type: String, unique: true, required: true},
-    firstName: String,
-    lastName:String,
-    password: String,
-})
+    firstName: {type: String, required: true, trim: true},
+    lastName: {type: String, required: true, trim: true},
+    password: {type: String, required: true},
+}, {timestamps: true});
 
 const adminSchema = new Schema({
      email:{type: String, unique: true, required: true},
-    firstName: String,
-    lastName: String,
-    password: String,
-})
+    firstName: {type: String, required: true, trim: true},
+    lastName: {type: String, required: true, trim: true},
+    password: {type: String, required: true},
+}, {timestamps: true});
 
 const courseSchema = new Schema({
-    title:String,
-    description: String,
-    price: Number,
-    imageUrl: String,
-    creatorId: ObjectId
-})
+    title: {type: String, required: true, trim: true},
+    description: {type: String, required: true, trim: true},
+    price: {type: Number, required: true, min: 0},
+    imageUrl: {type: String, required: true, trim: true},
+    creatorId: {type: ObjectId, required: true}
+}, {timestamps: true});
 
 const purchaseSchema = new Schema({
-    userId: ObjectId,
-    courseId: ObjectId
-})
+    userId: {type: ObjectId, required: true},
+    courseId: {type: ObjectId, required: true}
+}, {timestamps: true});
+
+purchaseSchema.index({userId: 1, courseId: 1}, {unique: true});
 
 const userModel= mongoose.model("User", userSchema)
 const adminModel = mongoose.model("Admin", adminSchema)

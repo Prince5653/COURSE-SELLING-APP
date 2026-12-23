@@ -1,2 +1,12 @@
-node modules
+node_modules/
 .env
+.env.*
+!.env.example
+dist/
+coverage/
+*.log
+.DS_Store
+.vercel/
+.wrangler/
+.sites-runtime/
+.openai/
