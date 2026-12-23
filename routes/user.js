@@ -1,38 +1,42 @@
-const {Router} = require("express");
-const {userModel, purchaseModel} = require("../db");
-const jwt = require("jsonwebtoken");
-const {JWT_USER_PASSWORD} = require("../middleware/config");
-const {userMiddleware} = require("../middleware/user");
-const {hashPassword, verifyPassword} = require("../utils/password");
+const { purchaseModel } = require('../db')
+const { authorize, identity, cookie } = require('../middleware/auth')
+const { checkout } = require('../middleware/config')
+const { accountRouter } = require('./account')
+const { catalog } = require('../utils/catalog')
+const userRouter = accountRouter('user')
 
-const userRouter = Router();
+userRouter.get('/session', async (req, res) =>
+  res.json({ person: await identity(req), checkout, hosted: false }),
+)
+userRouter.post('/logout', (req, res) => res.clearCookie('forma', cookie).json({ ok: true }))
 
-userRouter.post("/signup", async (req, res) => {
-    const {email, password, firstName, lastName} = req.body;
-    if (!email || !password || !firstName || !lastName) {
-        return res.status(400).json({message: "email, password, firstName and lastName are required"});
-    }
-    try {
-        await userModel.create({email: email.toLowerCase(), password: hashPassword(password), firstName, lastName});
-        res.status(201).json({message: "User signed up successfully"});
-    } catch (error) {
-        if (error.code === 11000) return res.status(409).json({message: "Email is already registered"});
-        res.status(500).json({message: "Internal server error"});
-    }
-});
-
-userRouter.post("/signin", async (req, res) => {
-    const {email, password} = req.body;
-    const user = await userModel.findOne({email: email?.toLowerCase()});
-    if (!user || !verifyPassword(password || "", user.password)) {
-        return res.status(401).json({message: "Invalid email or password"});
-    }
-    res.json({token: jwt.sign({id: user._id}, JWT_USER_PASSWORD)});
-});
-
-userRouter.get("/purchases", userMiddleware, async (req, res) => {
-    const purchases = await purchaseModel.find({userId: req.userId}).populate("courseId");
-    res.json({purchases});
-});
-
-module.exports = {userRouter};
+userRouter.use(authorize('user'))
+userRouter.get('/purchases', async (req, res) => {
+  const owned = await purchaseModel.find({ userId: req.person.id }).sort('-createdAt').lean()
+  const courses = await catalog(true)
+  const purchases = owned
+    .map((p) => ({
+      courseId: courses.find((c) => String(c._id) === String(p.courseId)),
+      completed: p.completed || [],
+    }))
+    .filter((p) => p.courseId)
+  res.json({ purchases })
+})
+userRouter.put('/progress', async (req, res) => {
+  const { courseId, completed } = req.body || {}
+  const course = (await catalog(true)).find((c) => String(c._id) === courseId)
+  if (
+    !course ||
+    !Array.isArray(completed) ||
+    completed.some((n) => !Number.isInteger(n) || n < 0 || n >= course.lessons.length)
+  ) {
+    return res.status(400).json({ message: 'Invalid lesson selection.' })
+  }
+  const result = await purchaseModel.updateOne(
+    { userId: req.person.id, courseId },
+    { $set: { completed: [...new Set(completed)] } },
+  )
+  if (!result.matchedCount) return res.status(403).json({ message: 'Enroll first.' })
+  res.json({ ok: true })
+})
+module.exports = { userRouter }

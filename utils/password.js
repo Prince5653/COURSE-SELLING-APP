@@ -1,20 +1,17 @@
-const crypto = require("crypto");
+const crypto = require('node:crypto')
+const scrypt = require('node:util').promisify(crypto.scrypt)
 
-function hashPassword(password) {
-    const salt = crypto.randomBytes(16).toString("hex");
-    const hash = crypto.scryptSync(password, salt, 64).toString("hex");
-    return `${salt}:${hash}`;
+async function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex')
+  const hash = await scrypt(password, salt, 64)
+  return salt + ':' + hash.toString('hex')
 }
 
-function verifyPassword(password, storedPassword) {
-    const [salt, storedHash] = String(storedPassword).split(":");
-    if (!salt || !storedHash) {
-        return false;
-    }
-
-    const hash = crypto.scryptSync(password, salt, 64);
-    const expectedHash = Buffer.from(storedHash, "hex");
-    return hash.length === expectedHash.length && crypto.timingSafeEqual(hash, expectedHash);
+async function verifyPassword(password, storedPassword) {
+  const [salt, storedHash] = String(storedPassword).split(':')
+  if (!salt || !storedHash) return false
+  const hash = await scrypt(password, salt, 64)
+  const expected = Buffer.from(storedHash, 'hex')
+  return hash.length === expected.length && crypto.timingSafeEqual(hash, expected)
 }
-
-module.exports = {hashPassword, verifyPassword};
+module.exports = { hashPassword, verifyPassword }

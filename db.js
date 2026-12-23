@@ -1,43 +1,49 @@
-const mongoose = require("mongoose");
-const Schema = mongoose.Schema;
-const ObjectId = Schema.Types.ObjectId;
-const userSchema = new  Schema({
-    email:{type: String, unique: true, required: true},
-    firstName: {type: String, required: true, trim: true},
-    lastName: {type: String, required: true, trim: true},
-    password: {type: String, required: true},
-}, {timestamps: true});
+const mongoose = require('mongoose')
+const { Schema } = mongoose
+const requiredText = { type: String, required: true, trim: true }
+const id = { type: Schema.Types.ObjectId, required: true }
+function account() {
+  return new Schema(
+    {
+      email: { ...requiredText, unique: true, lowercase: true },
+      firstName: requiredText,
+      lastName: requiredText,
+      password: { ...requiredText, select: false },
+    },
+    { timestamps: true },
+  )
+}
+const course = new Schema(
+  {
+    title: requiredText,
+    description: requiredText,
+    price: { type: Number, required: true, min: 0 },
+    imageUrl: requiredText,
+    creatorId: id,
+    instructor: String,
+    category: String,
+    level: String,
+    lessons: [{ _id: false, title: requiredText, minutes: Number, body: requiredText }],
+    archived: { type: Boolean, default: false },
+  },
+  { timestamps: true },
+)
 
-const adminSchema = new Schema({
-     email:{type: String, unique: true, required: true},
-    firstName: {type: String, required: true, trim: true},
-    lastName: {type: String, required: true, trim: true},
-    password: {type: String, required: true},
-}, {timestamps: true});
-
-const courseSchema = new Schema({
-    title: {type: String, required: true, trim: true},
-    description: {type: String, required: true, trim: true},
-    price: {type: Number, required: true, min: 0},
-    imageUrl: {type: String, required: true, trim: true},
-    creatorId: {type: ObjectId, required: true}
-}, {timestamps: true});
-
-const purchaseSchema = new Schema({
-    userId: {type: ObjectId, required: true},
-    courseId: {type: ObjectId, required: true}
-}, {timestamps: true});
-
-purchaseSchema.index({userId: 1, courseId: 1}, {unique: true});
-
-const userModel= mongoose.model("User", userSchema)
-const adminModel = mongoose.model("Admin", adminSchema)
-const courseModel = mongoose.model("Course", courseSchema)
-const purchaseModel = mongoose.model("Purchase", purchaseSchema)
+const purchase = new Schema(
+  {
+    userId: { ...id, ref: 'User' },
+    courseId: { ...id, ref: 'Course' },
+    completed: [Number],
+    method: String,
+    paymentId: String,
+  },
+  { timestamps: true },
+)
+purchase.index({ userId: 1, courseId: 1 }, { unique: true })
 
 module.exports = {
-    userModel,
-    adminModel,
-    courseModel,
-    purchaseModel
+  userModel: mongoose.model('User', account()),
+  adminModel: mongoose.model('Admin', account()),
+  courseModel: mongoose.model('Course', course),
+  purchaseModel: mongoose.model('Purchase', purchase),
 }
