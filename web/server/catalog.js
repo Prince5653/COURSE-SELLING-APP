@@ -1,16 +1,8 @@
 // Shipped only in the server bundle. Public listings include just the first lesson.
-export const categories = [
-  'Design',
-  'Photography',
-  '3D & Motion',
-  'Illustration',
-  'Development',
-  'Marketing',
-]
-export const levels = ['Beginner', 'Intermediate', 'Advanced']
+import { categories, levels } from '../options.js'
 const workshops = [
   [
-    '3D Art in Blender',
+    '3D Illustration in Blender',
     'Luca Rossi',
     2,
     0,
